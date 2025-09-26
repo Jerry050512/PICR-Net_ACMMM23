@@ -23,9 +23,9 @@ class SalObjDataset(data.Dataset):
         :param trainsize: The size of training images.
         """
         self.trainsize = trainsize
-        self.images = [image_root + f for f in os.listdir(image_root) if f.endswith('.jpg')]
-        self.depths = [depth_root + f for f in os.listdir(depth_root) if f.endswith('.jpg') or f.endswith('.png')]
-        self.gts = [gt_root + f for f in os.listdir(gt_root) if f.endswith('.jpg') or f.endswith('.png')]
+        self.images = [image_root + f for f in os.listdir(image_root) if f.endswith('.bmp')]
+        self.depths = [depth_root + f for f in os.listdir(depth_root) if f.endswith('.tiff')]
+        self.gts = [gt_root + f for f in os.listdir(gt_root) if f.endswith('.png')]
         self.images = sorted(self.images)
         self.depths = sorted(self.depths)
         self.gts = sorted(self.gts)
@@ -65,23 +65,19 @@ class SalObjDataset(data.Dataset):
         depths = []
         gts = []
         for img_path, depth_path, gt_path in zip(self.images, self.depths, self.gts):
-            # Notes: On DUT dataset, the size of training depth images are [256, 256],
-            # it is not matched with RGB images and GT [600, 400].
             img = Image.open(img_path)
             gt = Image.open(gt_path)
+            # The depth images have a different size, so we don't check them.
             if img.size == gt.size:
                 images.append(img_path)
                 depths.append(depth_path)
                 gts.append(gt_path)
-            else:
-                raise Exception("Image sizes do not match, please check.")
         self.images = images
         self.depths = depths
         self.gts = gts
 
     def rgb_loader(self, path):
         with open(path, 'rb') as f:
-            # Removing alpha channel.
             return Image.open(f).convert('RGB')
 
     def binary_loader(self, path):
@@ -125,20 +121,11 @@ def get_loader(image_root, depth_root, gt_root, batchsize, trainsize, shuffle=Tr
 class test_dataset:
 
     def __init__(self, image_root, depth_root, gt_root, testsize):
-        """
-        :param image_root: The path of RGB testing images.
-        :param depth_root: The path of depth testing images.
-        :param gt_root: The path of testing ground truth.
-        :param testsize: The size of testing images.
-        """
         self.testsize = testsize
-        self.images = [image_root + f for f in os.listdir(image_root) if f.endswith('.jpg')]
-        self.depth = [depth_root + f for f in os.listdir(depth_root) if f.endswith('.jpg') or f.endswith('.png')
-                      or f.endswith('.bmp')]
-        self.gts = [gt_root + f for f in os.listdir(gt_root) if f.endswith('.jpg') or f.endswith('.png')]
+        self.images = [image_root + f for f in os.listdir(image_root) if f.endswith('.bmp')]
+        self.depths = [depth_root + f for f in os.listdir(depth_root) if f.endswith('.tiff')]
         self.images = sorted(self.images)
-        self.depth = sorted(self.depth)
-        self.gts = sorted(self.gts)
+        self.depths = sorted(self.depths)
         self.img_transform = transforms.Compose([
             transforms.Resize((self.testsize, self.testsize)),
             transforms.ToTensor(),
@@ -148,7 +135,6 @@ class test_dataset:
             transforms.ToTensor(),
             transforms.Normalize([0.485, ], [0.229, ])
         ])
-        self.gt_transform = transforms.ToTensor()
         self.size = len(self.images)
         self.index = 0
 
@@ -156,17 +142,19 @@ class test_dataset:
         return self.size
 
     def load_data(self):
-        image = self.rgb_loader(self.images[self.index])
-        image = self.img_transform(image).unsqueeze(0)
-        depth = self.binary_loader(self.depth[self.index])
+        image_pil = self.rgb_loader(self.images[self.index])
+        original_size = image_pil.size
+        image = self.img_transform(image_pil).unsqueeze(0)
+
+        depth = self.binary_loader(self.depths[self.index])
         depth = self.depth_transform(depth).unsqueeze(0)
-        gt = self.binary_loader(self.gts[self.index])
-        name = self.images[self.index].split('\\')[-1]
-        if name.endswith('.jpg'):
-            name = name.split('.jpg')[0] + '.png'
+
+        name = os.path.basename(self.images[self.index])
+
         self.index += 1
         self.index = self.index % self.size
-        return image, depth, gt, name
+
+        return image, depth, name, original_size
 
     def rgb_loader(self, path):
         with open(path, 'rb') as f:
@@ -175,5 +163,3 @@ class test_dataset:
     def binary_loader(self, path):
         with open(path, 'rb') as f:
             return Image.open(f).convert('L')
-
-

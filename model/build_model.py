@@ -47,7 +47,7 @@ class PICR_Net(nn.Module):
     def __init__(self):
         super(PICR_Net, self).__init__()
 
-        self.backbone = Swin_T(pretrained=True)
+        self.backbone = Swin_T(pretrained=False)
         self.low_feature_extract = LowFeatureExtract()
 
         self.dims = [96 * 2, 96 * 4, 96 * 8, 96 * 8]

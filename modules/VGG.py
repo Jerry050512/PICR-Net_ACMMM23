@@ -18,7 +18,7 @@ class VGG16(nn.Module):
         conv1.add_module('conv1_2', nn.Conv2d(64, 64, 3, 1, 1))
         conv1.add_module('relu1_2', nn.ReLU(inplace=True))
         self.conv1 = conv1
-        
+
         conv2 = nn.Sequential()
         conv2.add_module('pool1', nn.AvgPool2d(2, stride=2))
         conv2.add_module('conv2_1', nn.Conv2d(64, 128, 3, 1, 1))
@@ -57,9 +57,6 @@ class VGG16(nn.Module):
         conv5.add_module('relu5_3', nn.ReLU(inplace=True))
         self.conv5 = conv5
 
-        # vgg_16 = torchvision.models.vgg16(pretrained=True)
-        # self._initialize_weights(vgg_16)
-
     def forward(self, x):
         x = self.conv1(x)
         x = self.conv2(x)
@@ -68,45 +65,18 @@ class VGG16(nn.Module):
         x = self.conv5(x)
         return x
 
-    def _initialize_weights(self, vgg_16):
-        features = [
-            self.conv1.conv1_1, self.conv1.relu1_1,
-            self.conv1.conv1_2, self.conv1.relu1_2,
-            self.conv2.pool1,
-            self.conv2.conv2_1, self.conv2.relu2_1,
-            self.conv2.conv2_2, self.conv2.relu2_2,
-            self.conv3.pool2,
-            self.conv3.conv3_1, self.conv3.relu3_1,
-            self.conv3.conv3_2, self.conv3.relu3_2,
-            self.conv3.conv3_3, self.conv3.relu3_3,
-            self.conv4.pool3,
-            self.conv4.conv4_1, self.conv4.relu4_1,
-            self.conv4.conv4_2, self.conv4.relu4_2,
-            self.conv4.conv4_3, self.conv4.relu4_3,
-            self.conv5.pool4,
-            self.conv5.conv5_1, self.conv5.relu5_1,
-            self.conv5.conv5_2, self.conv5.relu5_2,
-            self.conv5.conv5_3, self.conv5.relu5_3,
-        ]
-        for l1, l2 in zip(vgg_16.features, features):
-            if isinstance(l1, nn.Conv2d) and isinstance(l2, nn.Conv2d):
-                assert l1.weight.size() == l2.weight.size()
-                assert l1.bias.size() == l2.bias.size()
-                l2.weight.data = l1.weight.data
-                l2.bias.data = l1.bias.data
-
-
 def VGG_2(pretrained=True):
     net = VGG16()
     if pretrained:
         print("The vgg model loads the pretrained parameters...")
         model_dict = net.state_dict()
-        pretrained_dict = torch.load("./pretrain/vgg16_bn-6c64b313.pth")
-        # 1. filter out unnecessary keys
+        # The following line is commented out to prevent loading local weights
+        # pretrained_dict = torch.load("./pretrain/vgg16_bn-6c64b313.pth")
+        vgg16 = torchvision.models.vgg16_bn(weights=torchvision.models.VGG16_BN_Weights.IMAGENET1K_V1)
+        pretrained_dict = vgg16.state_dict()
+
         pretrained_dict = {k: v for k, v in pretrained_dict.items() if k in model_dict}
-        # 2. overwrite entries in the existing state dict
         model_dict.update(pretrained_dict)
-        # 3. load the new state dict
         net.load_state_dict(model_dict)
 
     low_feature_extract_224 = nn.Sequential(*list(net.children())[0])
@@ -121,7 +91,7 @@ class LowFeatureExtract(nn.Module):
         (
             self.low_feature_extract_224,
             self.low_feature_extract_112
-        ) = VGG_2(pretrained=True)
+        ) = VGG_2(pretrained=False)
 
     def forward(self, x):
         feature_224 = self.low_feature_extract_224(x)
