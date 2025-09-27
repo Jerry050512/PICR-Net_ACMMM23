@@ -65,7 +65,7 @@ for i in tqdm(range(test_loader.size), desc="Testing"):
         prediction, sides = model(image, depth)
         cost_time.append(time.perf_counter() - start_time)
 
-        pre = F.interpolate(prediction, size=original_size, mode='bilinear', align_corners=False)
+        pre = F.interpolate(prediction, size=original_size[::-1], mode='bilinear', align_corners=False)
         pre = pre.sigmoid().data.cpu().numpy().squeeze()
         pre = (pre - pre.min()) / (pre.max() - pre.min() + 1e-8)
 
